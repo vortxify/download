@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Downloader</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
+  h1 { font-size: 1.4rem; }
+  input, select, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 1rem; }
+  button { background: #2563eb; border: none; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1d4ed8; }
+  #result { margin-top: 20px; }
+  img { max-width: 100%; border-radius: 8px; margin-top: 10px; }
+  .error { color: #f87171; margin-top: 10px; }
+  a.download-btn { display: block; text-align: center; background: #16a34a; color: white; text-decoration: none; padding: 10px; border-radius: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <h1>Video Downloader</h1>
+  <input type="text" id="url" placeholder="Paste video URL (YouTube, TikTok, Instagram...)">
+  <button onclick="getInfo()">Fetch Video</button>
+  <div id="result"></div>
+
+<script>
+async function getInfo() {
+  const url = document.getElementById('url').value.trim();
+  const result = document.getElementById('result');
+  result.innerHTML = 'Loading...';
+
+  try {
+    const res = await fetch('/api/info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    if (data.error) { result.innerHTML = `<div class="error">${data.error}</div>`; return; }
+
+    let formatOptions = data.formats.map(f =>
+      `<option value="${f.format_id}">${f.resolution} - ${f.ext}</option>`
+    ).join('');
+
+    result.innerHTML = `
+      <h3>${data.title}</h3>
+      <img src="${data.thumbnail}">
+      <select id="formatSelect">${formatOptions}</select>
+      <button onclick="download('${url.replace(/'/g, "\\'")}')">Get Download Link</button>
+      <div id="linkArea"></div>
+    `;
+  } catch (e) {
+    result.innerHTML = `<div class="error">Something went wrong.</div>`;
+  }
+}
+
+async function download(url) {
+  const format_id = document.getElementById('formatSelect').value;
+  const linkArea = document.getElementById('linkArea');
+  linkArea.innerHTML = 'Resolving...';
+
+  const res = await fetch('/api/download-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, format_id })
+  });
+  const data = await res.json();
+  if (data.error) { linkArea.innerHTML = `<div class="error">${data.error}</div>`; return; }
+
+  linkArea.innerHTML = data.links.map(l => `<a class="download-btn" href="${l}" target="_blank">Download</a>`).join('');
+}
+</script>
+</body>
+</html>
